@@ -79,6 +79,8 @@ aside { background: var(--panel); border: 1px solid var(--line); border-radius: 
 .ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 2px 0; }
 .ctl small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .hint { color: var(--muted); font-size: 12px; margin: 0; line-height: 1.45; }
+.render { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.render-label { font: 700 11px var(--f-display); text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); margin-right: 4px; }
 .toggles { display: flex; flex-direction: column; gap: 8px; }
 .toggles label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .toggles input { accent-color: var(--accent); width: 16px; height: 16px; }
@@ -105,7 +107,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 <div class="app">
   <header>
     <h1>Atelier Planche</h1>
-    <p>Squelette posé sur le modèle v5 : chaque réglage bouge les os ou le volume d'un muscle, sans toucher au style low poly.</p>
+    <p>Squelette posé sur le modèle v5 : chaque réglage bouge les os ou le volume d'un muscle. Le rendu va du low poly d'origine au très lisse.</p>
   </header>
 
   <div class="stage" id="stage">
@@ -129,9 +131,16 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
     <div class="controls" id="panel-body" role="tabpanel" aria-labelledby="tab-body" hidden></div>
 
     <div class="actions">
+      <div class="render" role="group" aria-label="Lissage du modèle">
+        <span class="render-label">Rendu</span>
+        <button class="chip" data-smooth="0" aria-pressed="false">Low poly</button>
+        <button class="chip" data-smooth="1" aria-pressed="false">Léger</button>
+        <button class="chip" data-smooth="2" aria-pressed="true">Lisse</button>
+        <button class="chip" data-smooth="3" aria-pressed="false">Très lisse</button>
+      </div>
       <div class="toggles">
         <label><input type="checkbox" id="ghost"> Superposer le modèle de base</label>
-        <label><input type="checkbox" id="wire" checked> Afficher les arêtes low poly</label>
+        <label><input type="checkbox" id="wire"> Afficher les arêtes</label>
       </div>
       <p id="dims" class="stats"></p>
       <div class="row">
@@ -245,23 +254,49 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   var grid = new THREE.GridHelper(400, 40, 0x9a948a, 0xbdb7ad); grid.rotation.x = Math.PI / 2; grid.material.transparent = true; grid.material.opacity = 0.35;
   scene.add(grid);
 
-  var rig = null, faces = null, mesh, edges, ghost, current = null;
+  var rig = null, faces = null, smoother = null, mesh, edges, ghost, current = null, smoothLevel = 2;
+  try { var sl = parseInt(localStorage.getItem('planche-lissage'), 10); if (sl >= 0 && sl <= 3) smoothLevel = sl; } catch (e) {}
+  function markSmooth() { document.querySelectorAll('[data-smooth]').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.smooth === smoothLevel)); }); }
+  markSmooth();
+  // remet la figure au sol et à la longueur demandée après lissage
+  function normalize(pos, len) {
+    var minX = Infinity, maxX = -Infinity, minZ = Infinity, n = pos.length / 3, out = new Float32Array(pos.length);
+    for (var i = 0; i < n; i++) { var x = pos[3 * i], z = pos[3 * i + 2]; if (x < minX) minX = x; if (x > maxX) maxX = x; if (z < minZ) minZ = z; }
+    var k = len / (maxX - minX);
+    for (var j = 0; j < n; j++) { out[3 * j] = (pos[3 * j] - minX) * k; out[3 * j + 1] = pos[3 * j + 1] * k; out[3 * j + 2] = (pos[3 * j + 2] - minZ) * k; }
+    return out;
+  }
+  function setMesh(pos, fcs) {
+    var g = mesh.geometry;
+    if (g.userData.faces !== fcs) {
+      g.dispose(); g = new THREE.BufferGeometry();
+      g.setIndex(new THREE.BufferAttribute(Uint32Array.from(fcs), 1));
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos.length), 3));
+      g.userData.faces = fcs; mesh.geometry = g;
+    }
+    g.attributes.position.array.set(pos); g.attributes.position.needsUpdate = true;
+    g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+    return g;
+  }
+  function refreshEdges() {
+    edges.geometry.dispose();
+    edges.geometry = edges.visible ? new THREE.WireframeGeometry(mesh.geometry) : new THREE.BufferGeometry();
+  }
   function buildPositions(v, target) {
     for (var i = 0; i < faces.length; i++) { var q = faces[i] * 3; target[3 * i] = v[q]; target[3 * i + 1] = v[q + 1]; target[3 * i + 2] = v[q + 2]; }
   }
   function update() {
     var p = params();
-    current = rig.pose(p);
-    var g = mesh.geometry;
-    buildPositions(current, g.attributes.position.array);
-    g.attributes.position.needsUpdate = true;
-    g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
-    edges.geometry.dispose(); edges.geometry = new THREE.WireframeGeometry(g);
+    var res = smoother.apply(rig.pose(p), smoothLevel);
+    current = { pos: smoothLevel ? normalize(res.pos, p.longueur) : res.pos, faces: res.faces };
+    if (matBody.flatShading !== (smoothLevel === 0)) { matBody.flatShading = smoothLevel === 0; matBody.needsUpdate = true; }
+    var g = setMesh(current.pos, current.faces);
+    refreshEdges();
     var gb = rig.pose(Object.assign({}, PL.NEUTRAL, { longueur: p.longueur }));
     buildPositions(gb, ghost.geometry.attributes.position.array);
     ghost.geometry.attributes.position.needsUpdate = true;
     var bb = g.boundingBox;
-    $('dims').textContent = 'L ' + (bb.max.x - bb.min.x).toFixed(1) + ' × l ' + (bb.max.y - bb.min.y).toFixed(1) + ' × H ' + (bb.max.z - bb.min.z).toFixed(1) + ' mm · ' + (faces.length / 3) + ' triangles';
+    $('dims').textContent = 'L ' + (bb.max.x - bb.min.x).toFixed(1) + ' × l ' + (bb.max.y - bb.min.y).toFixed(1) + ' × H ' + (bb.max.z - bb.min.z).toFixed(1) + ' mm · ' + (current.faces.length / 3).toLocaleString('fr-FR') + ' triangles';
     grid.position.set(p.longueur / 2, 0, 0);
     try { localStorage.setItem('planche-atelier-v2', JSON.stringify(p)); } catch (e) {}
   }
@@ -288,10 +323,10 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   (function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
 
   fetch('rig.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (data) {
-    rig = new PL.Rig(data); faces = rig.faces;
+    rig = new PL.Rig(data); faces = rig.faces; smoother = new PL.Smoother(rig);
     function geo() { var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(faces.length * 3), 3)); return g; }
     mesh = new THREE.Mesh(geo(), matBody); scene.add(mesh);
-    edges = new THREE.LineSegments(new THREE.BufferGeometry(), matEdge); scene.add(edges);
+    edges = new THREE.LineSegments(new THREE.BufferGeometry(), matEdge); edges.visible = $('wire').checked; scene.add(edges);
     ghost = new THREE.Mesh(geo(), matGhost); ghost.visible = false; scene.add(ghost);
     $('loading').hidden = true;
     update(); resize(); setView('persp');
@@ -306,12 +341,19 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   KEYS.forEach(function (k) { $(k).addEventListener('input', onChange); });
   $('longueur').addEventListener('change', function () { if (mesh) setView(currentView); });
   $('ghost').addEventListener('change', function (e) { ghost.visible = e.target.checked; $('legend-ghost').hidden = !e.target.checked; });
-  $('wire').addEventListener('change', function (e) { edges.visible = e.target.checked; });
+  $('wire').addEventListener('change', function (e) { edges.visible = e.target.checked; if (mesh) refreshEdges(); });
+  document.querySelectorAll('[data-smooth]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      smoothLevel = +b.dataset.smooth; markSmooth();
+      try { localStorage.setItem('planche-lissage', String(smoothLevel)); } catch (e) {}
+      if (rig) update();
+    });
+  });
   $('reset').addEventListener('click', function () { KEYS.forEach(function (k) { $(k).value = PL.DEFAULTS[k]; }); onChange(); say('Réglages conseillés rétablis.'); });
   $('zero').addEventListener('click', function () { KEYS.forEach(function (k) { $(k).value = PL.NEUTRAL[k]; }); onChange(); say('Retour au modèle de base v5.'); });
 
   function fileName(p) {
-    return 'planche_bassin' + p.bassin + '_prot' + p.protraction + '_penche' + p.penche + '_' + p.longueur + 'mm';
+    return 'planche_' + ['lowpoly', 'leger', 'lisse', 'tres-lisse'][smoothLevel] + '_bassin' + p.bassin + '_prot' + p.protraction + '_penche' + p.penche + '_' + p.longueur + 'mm';
   }
   var downloads = null;
   (window.claude ? window.claude.use('downloads') : Promise.resolve(null)).then(function (d) {
@@ -322,7 +364,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
     if (!current) return;
     if (!downloads) { say("Le téléchargement n'est pas disponible dans cette vue."); return; }
     var p = params(), name = fileName(p);
-    var blob = PL.zip([{ name: name + '.stl', data: PL.toSTL(current, faces) }]);
+    var blob = PL.zip([{ name: name + '.stl', data: PL.toSTL(current.pos, current.faces) }]);
     downloads.save({ filename: name + '.zip', data: blob }).then(function () {
       say('Fichier enregistré : ' + name + '.zip (contient le .stl).');
     }).catch(function (e) {

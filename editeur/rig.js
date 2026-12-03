@@ -218,6 +218,98 @@
     return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
   }
 
-  var api = { Rig: Rig, POSE: POSE, BODY: BODY, SHORT: SHORT, SIZE: SIZE, DEFAULTS: DEFAULTS, NEUTRAL: NEUTRAL, toSTL: toSTL, zip: zip };
+  // ---------------------------------------------------------------- lissage
+  // Subdivision de Loop (surface lisse, maillage toujours étanche) + Taubin pour le niveau fort.
+  // damp (0..1 par sommet) : 1 = lissage complet ; les mains, déjà détaillées, sont moins lissées.
+  function buildLevel(faces, nv) {
+    var map = new Map(), ea = [], eb = [], ec = [], ed = [], nf = faces.length / 3;
+    var out = new Int32Array(faces.length * 4);
+    function mid(a, b, opp) {
+      var lo = a < b ? a : b, hi = a < b ? b : a, key = lo * nv + hi, idx = map.get(key);
+      if (idx === undefined) { idx = ea.length; map.set(key, idx); ea.push(a); eb.push(b); ec.push(opp); ed.push(-1); }
+      else ed[idx] = opp;
+      return nv + idx;
+    }
+    for (var f = 0; f < nf; f++) {
+      var i0 = faces[3 * f], i1 = faces[3 * f + 1], i2 = faces[3 * f + 2];
+      var m01 = mid(i0, i1, i2), m12 = mid(i1, i2, i0), m20 = mid(i2, i0, i1), o = 12 * f;
+      out[o] = i0; out[o + 1] = m01; out[o + 2] = m20;
+      out[o + 3] = i1; out[o + 4] = m12; out[o + 5] = m01;
+      out[o + 6] = i2; out[o + 7] = m20; out[o + 8] = m12;
+      out[o + 9] = m01; out[o + 10] = m12; out[o + 11] = m20;
+    }
+    return { nv: nv, nvNew: nv + ea.length, ea: Int32Array.from(ea), eb: Int32Array.from(eb), ec: Int32Array.from(ec), ed: Int32Array.from(ed), faces: out };
+  }
+  function loopStep(L, pos, damp) {
+    var nv = L.nv, E = L.ea.length, out = new Float32Array(L.nvNew * 3), nd = new Float32Array(L.nvNew);
+    var sum = new Float64Array(nv * 3), val = new Int32Array(nv);
+    for (var e = 0; e < E; e++) {
+      var a = L.ea[e], b = L.eb[e];
+      sum[3 * a] += pos[3 * b]; sum[3 * a + 1] += pos[3 * b + 1]; sum[3 * a + 2] += pos[3 * b + 2];
+      sum[3 * b] += pos[3 * a]; sum[3 * b + 1] += pos[3 * a + 1]; sum[3 * b + 2] += pos[3 * a + 2];
+      val[a]++; val[b]++;
+    }
+    for (var i = 0; i < nv; i++) {
+      var n = val[i], beta = n > 3 ? 3 / (8 * n) : 3 / 16, d = damp[i];
+      for (var k = 0; k < 3; k++) {
+        var p = pos[3 * i + k], lp = (1 - n * beta) * p + beta * sum[3 * i + k];
+        out[3 * i + k] = p + d * (lp - p);
+      }
+      nd[i] = d;
+    }
+    for (var e2 = 0; e2 < E; e2++) {
+      var a2 = L.ea[e2], b2 = L.eb[e2], c = L.ec[e2], dd = L.ed[e2] < 0 ? c : L.ed[e2], de = (damp[a2] + damp[b2]) / 2, q = nv + e2;
+      for (var k2 = 0; k2 < 3; k2++) {
+        var m = (pos[3 * a2 + k2] + pos[3 * b2 + k2]) / 2;
+        var le = 0.375 * (pos[3 * a2 + k2] + pos[3 * b2 + k2]) + 0.125 * (pos[3 * c + k2] + pos[3 * dd + k2]);
+        out[3 * q + k2] = m + de * (le - m);
+      }
+      nd[q] = de;
+    }
+    return { pos: out, damp: nd };
+  }
+  function taubin(L, pos, damp, iters) {
+    var nv = L.nvNew, E = L.ea2.length, acc = new Float64Array(nv * 3), val = new Int32Array(nv);
+    for (var e = 0; e < E; e++) { val[L.ea2[e]]++; val[L.eb2[e]]++; }
+    for (var it = 0; it < iters; it++) {
+      [0.5, -0.53].forEach(function (lam) {
+        acc.fill(0);
+        for (var e = 0; e < E; e++) {
+          var a = L.ea2[e], b = L.eb2[e];
+          for (var k = 0; k < 3; k++) { acc[3 * a + k] += pos[3 * b + k]; acc[3 * b + k] += pos[3 * a + k]; }
+        }
+        for (var i = 0; i < nv; i++) {
+          var s = lam * damp[i] / val[i];
+          for (var k2 = 0; k2 < 3; k2++) pos[3 * i + k2] += s * (acc[3 * i + k2] - val[i] * pos[3 * i + k2]);
+        }
+      });
+    }
+  }
+  function Smoother(rig) {
+    var damp = new Float32Array(rig.n), hands = [rig.bi.handR, rig.bi.handL];
+    for (var i = 0; i < rig.n; i++) {
+      var h = 0;
+      for (var k = rig.off[i]; k < rig.off[i + 1]; k++) if (hands.indexOf(rig.wi[k]) >= 0) h += rig.ww[k];
+      damp[i] = 1 - 0.6 * h;
+    }
+    this.damp = damp;
+    this.L1 = buildLevel(rig.faces, rig.n);
+    this.L2 = buildLevel(this.L1.faces, this.L1.nvNew);
+    // arêtes du maillage final pour le lissage de Taubin
+    var L3 = buildLevel(this.L2.faces, this.L2.nvNew);
+    this.L2.ea2 = L3.ea; this.L2.eb2 = L3.eb;
+    this.faces0 = rig.faces;
+  }
+  // niveau : 0 low poly, 1 léger, 2 moyen, 3 fort
+  Smoother.prototype.apply = function (pos, level) {
+    if (!level) return { pos: pos, faces: this.faces0 };
+    var r = loopStep(this.L1, pos, this.damp);
+    if (level === 1) return { pos: r.pos, faces: this.L1.faces };
+    r = loopStep(this.L2, r.pos, r.damp);
+    if (level === 3) taubin(this.L2, r.pos, r.damp, 6);
+    return { pos: r.pos, faces: this.L2.faces };
+  };
+
+  var api = { Smoother: Smoother, Rig: Rig, POSE: POSE, BODY: BODY, SHORT: SHORT, SIZE: SIZE, DEFAULTS: DEFAULTS, NEUTRAL: NEUTRAL, toSTL: toSTL, zip: zip };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Planche = api;
 })(this);
