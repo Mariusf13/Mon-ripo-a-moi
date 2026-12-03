@@ -1,0 +1,328 @@
+<meta charset="utf-8">
+<title>Atelier Planche</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Atelier : grande scène 3D à gauche, établi de curseurs à droite (empilés sur téléphone) */
+:root {
+  --bg: #eeece8;
+  --panel: #f8f7f4;
+  --stage: #e3e0da;
+  --fg: #1f1d1a;
+  --muted: #6c675f;
+  --line: #d3cec5;
+  --accent: #23615c;
+  --accent-soft: #d4e5e2;
+  --clay: #d6cbbd;
+  --ghost: #2f8fd8;
+  --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #171716; --panel: #1f1f1d; --stage: #262523; --fg: #ece9e3; --muted: #a29d94;
+    --line: #36342f; --accent: #6cc0b6; --accent-soft: #24403d; --clay: #cfc3b4; --ghost: #5fb0f0;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #171716; --panel: #1f1f1d; --stage: #262523; --fg: #ece9e3; --muted: #a29d94;
+  --line: #36342f; --accent: #6cc0b6; --accent-soft: #24403d; --clay: #cfc3b4; --ghost: #5fb0f0;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px; box-sizing: border-box;
+}
+* { box-sizing: border-box; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; height: 100%; min-height: 560px; }
+header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: 1.6rem; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); }
+.stage { position: relative; background: var(--stage); border-radius: 10px; overflow: hidden; min-height: 360px; min-width: 0; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.views { position: absolute; left: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  font: 500 12px var(--f-body); padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--fg); cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+.chip:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.legend { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 12px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; background: var(--clay); }
+.legend .g::before { background: transparent; border: 1.5px solid var(--ghost); }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+
+aside { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.controls { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 18px; flex: 1; }
+.group { display: flex; flex-direction: column; gap: 14px; }
+.group h2 { font: 700 11px var(--f-display); text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); margin: 0; }
+.ctl { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; }
+.ctl label { font-weight: 600; }
+.ctl output { font: 500 12px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--accent); background: var(--accent-soft); padding: 2px 6px; border-radius: 4px; min-width: 52px; text-align: right; }
+.ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 2px 0; }
+.ctl small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.toggles { display: flex; flex-direction: column; gap: 8px; }
+.toggles label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.toggles input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+.actions { border-top: 1px solid var(--line); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; gap: 8px; }
+button.primary, button.secondary {
+  flex: 1; font: 600 13px var(--f-body); padding: 10px 12px; border-radius: 8px; cursor: pointer; border: 1px solid var(--accent);
+}
+button.primary { background: var(--accent); color: var(--panel); }
+button.secondary { background: transparent; color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.status { font-size: 12px; color: var(--muted); min-height: 1.4em; margin: 0; }
+.stats { font: 500 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .stage { height: 58vh; min-height: 320px; }
+  .controls { overflow: visible; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="app">
+  <header>
+    <h1>Atelier Planche</h1>
+    <p>Modèle de base v5, posture réglée. Les curseurs déplacent les sommets sans toucher au style low poly.</p>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="view" aria-label="Aperçu 3D de la figure, tourner avec la souris ou le doigt"></canvas>
+    <div class="loading" id="loading">Chargement du modèle…</div>
+    <div class="views" role="group" aria-label="Point de vue">
+      <button class="chip" data-view="persp" aria-pressed="true">3/4</button>
+      <button class="chip" data-view="side" aria-pressed="false">Profil</button>
+      <button class="chip" data-view="front" aria-pressed="false">Face</button>
+      <button class="chip" data-view="top" aria-pressed="false">Dessus</button>
+    </div>
+    <div class="legend"><span>Figure réglée</span><span class="g" id="legend-ghost" hidden>Modèle de base v5</span></div>
+  </div>
+
+  <aside>
+    <div class="controls">
+      <section class="group">
+        <h2>Bassin et épaules</h2>
+        <div class="ctl">
+          <label for="retro">Rétroversion du bassin</label><output id="retro-out" for="retro"></output>
+          <input type="range" id="retro" min="0" max="10" step="0.5" value="6">
+          <small>Aplatit les fessiers et arrondit les lombaires. 0 = modèle d'origine.</small>
+        </div>
+        <div class="ctl">
+          <label for="protraction">Protraction scapulaire</label><output id="protraction-out" for="protraction"></output>
+          <input type="range" id="protraction" min="0" max="10" step="0.5" value="6">
+          <small>Arrondit le haut du dos et descend les épaules vers le sol.</small>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2>Alignement</h2>
+        <div class="ctl">
+          <label for="jambes">Élévation des jambes</label><output id="jambes-out" for="jambes"></output>
+          <input type="range" id="jambes" min="-10" max="15" step="0.5" value="3">
+          <small>Rotation à la hanche. Positif = pieds plus hauts.</small>
+        </div>
+        <div class="ctl">
+          <label for="inclinaison">Inclinaison du corps</label><output id="inclinaison-out" for="inclinaison"></output>
+          <input type="range" id="inclinaison" min="-12" max="12" step="0.5" value="0">
+          <small>Bascule autour des poignets, mains au sol. Positif = tête basse, pieds hauts.</small>
+        </div>
+        <div class="ctl">
+          <label for="tete">Flexion de la tête</label><output id="tete-out" for="tete"></output>
+          <input type="range" id="tete" min="-20" max="25" step="1" value="0">
+          <small>Positif = menton vers le sol, regard vers les mains.</small>
+        </div>
+      </section>
+
+      <section class="group">
+        <h2>Impression</h2>
+        <div class="ctl">
+          <label for="longueur">Longueur totale</label><output id="longueur-out" for="longueur"></output>
+          <input type="range" id="longueur" min="50" max="300" step="5" value="150">
+          <small id="dims" class="stats"></small>
+        </div>
+        <div class="toggles">
+          <label><input type="checkbox" id="ghost"> Superposer le modèle de base</label>
+          <label><input type="checkbox" id="wire" checked> Afficher les arêtes low poly</label>
+        </div>
+      </section>
+    </div>
+
+    <div class="actions">
+      <div class="row">
+        <button class="primary" id="export">Télécharger le STL</button>
+        <button class="secondary" id="reset">Réglages v6</button>
+      </div>
+      <button class="secondary" id="copy">Copier les réglages pour Claude</button>
+      <p class="status" id="status" role="status"></p>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="deform.js"></script>
+<script>
+(function () {
+  var KEYS = ['retro', 'protraction', 'jambes', 'inclinaison', 'tete', 'longueur'];
+  var FMT = {
+    retro: function (v) { return v + ' / 10'; }, protraction: function (v) { return v + ' / 10'; },
+    jambes: function (v) { return (v > 0 ? '+' : '') + v + '°'; }, inclinaison: function (v) { return (v > 0 ? '+' : '') + v + '°'; },
+    tete: function (v) { return (v > 0 ? '+' : '') + v + '°'; }, longueur: function (v) { return v + ' mm'; }
+  };
+  var $ = function (id) { return document.getElementById(id); };
+  var statusEl = $('status');
+  function say(t) { statusEl.textContent = t; }
+
+  function params() {
+    var p = {}; KEYS.forEach(function (k) { p[k] = parseFloat($(k).value); }); return p;
+  }
+  function showValues() { KEYS.forEach(function (k) { $(k + '-out').textContent = FMT[k](parseFloat($(k).value)); }); }
+
+  // Restaurer les derniers réglages de ce navigateur
+  try {
+    var saved = JSON.parse(localStorage.getItem('planche-reglages') || 'null');
+    if (saved) KEYS.forEach(function (k) { if (typeof saved[k] === 'number') $(k).value = saved[k]; });
+  } catch (e) {}
+  showValues();
+
+  if (!window.THREE || !window.Planche) { $('loading').textContent = "L'aperçu 3D n'a pas pu se charger. Recharge la page."; return; }
+
+  // Scène
+  var canvas = $('view'), stage = $('stage');
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(30, 1, 1, 5000);
+  camera.up.set(0, 0, 1);
+  var controls = new THREE.OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6b6359, 0.75));
+  var sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(80, -120, 200); scene.add(sun);
+  var fill = new THREE.DirectionalLight(0xffffff, 0.25); fill.position.set(-120, 100, 60); scene.add(fill);
+
+  var css = getComputedStyle(document.documentElement);
+  function tok(n) { return new THREE.Color(css.getPropertyValue(n).trim() || '#cccccc'); }
+  var matBody = new THREE.MeshStandardMaterial({ color: tok('--clay'), flatShading: true, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  var matEdge = new THREE.LineBasicMaterial({ color: 0x3a3631, transparent: true, opacity: 0.28 });
+  var matGhost = new THREE.MeshBasicMaterial({ color: tok('--ghost'), wireframe: true, transparent: true, opacity: 0.35 });
+  var grid = new THREE.GridHelper(400, 40, 0x9a948a, 0xbdb7ad); grid.rotation.x = Math.PI / 2; grid.material.transparent = true; grid.material.opacity = 0.35;
+  scene.add(grid);
+
+  var base = null, faces = null, mesh, edges, ghost, current = null;
+
+  function buildPositions(v) {
+    var pos = new Float32Array(faces.length * 3);
+    for (var i = 0; i < faces.length; i++) { var q = faces[i] * 3; pos[3 * i] = v[q]; pos[3 * i + 1] = v[q + 1]; pos[3 * i + 2] = v[q + 2]; }
+    return pos;
+  }
+  function update() {
+    var p = params();
+    current = Planche.deform(base, p);
+    var g = mesh.geometry;
+    g.attributes.position.array.set(buildPositions(current));
+    g.attributes.position.needsUpdate = true;
+    g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+    edges.geometry.dispose(); edges.geometry = new THREE.WireframeGeometry(g);
+    // fantôme : modèle de base à la même échelle
+    var gb = Planche.deform(base, { retro: 0, protraction: 0, jambes: 0, inclinaison: 0, tete: 0, longueur: p.longueur });
+    ghost.geometry.attributes.position.array.set(buildPositions(gb));
+    ghost.geometry.attributes.position.needsUpdate = true;
+    var bb = g.boundingBox;
+    $('dims').textContent = 'L ' + (bb.max.x - bb.min.x).toFixed(1) + ' × l ' + (bb.max.y - bb.min.y).toFixed(1) + ' × H ' + (bb.max.z - bb.min.z).toFixed(1) + ' mm · ' + (faces.length / 3) + ' triangles';
+    grid.position.set(p.longueur / 2, 0, 0);
+    try { localStorage.setItem('planche-reglages', JSON.stringify(p)); } catch (e) {}
+  }
+
+  var VIEWS = {
+    persp: function (c, r) { return [c.x + r * 1.7, c.y - r * 3.4, c.z + r * 1.6]; },
+    side: function (c, r) { return [c.x, c.y - r * 4.2, c.z]; },
+    front: function (c, r) { return [c.x + r * 4.2, c.y, c.z]; },
+    top: function (c, r) { return [c.x, c.y - 0.01, c.z + r * 4.2]; }
+  };
+  function setView(name) {
+    var s = mesh.geometry.boundingSphere, c = s.center, r = s.radius;
+    var p = VIEWS[name](c, r);
+    camera.position.set(p[0], p[1], p[2]); controls.target.copy(c); controls.update();
+    document.querySelectorAll('[data-view]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === name)); });
+  }
+  document.querySelectorAll('[data-view]').forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.view); }); });
+
+  function resize() {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(stage);
+  (function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
+
+  fetch('mesh.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (m) {
+    base = new Float32Array(m.v); faces = m.f;
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(faces.length * 3), 3));
+    mesh = new THREE.Mesh(g, matBody); scene.add(mesh);
+    edges = new THREE.LineSegments(new THREE.BufferGeometry(), matEdge); scene.add(edges);
+    var gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(faces.length * 3), 3));
+    ghost = new THREE.Mesh(gg, matGhost); ghost.visible = false; scene.add(ghost);
+    $('loading').hidden = true;
+    update(); resize(); setView('persp');
+  }).catch(function () { $('loading').textContent = "Le modèle n'a pas pu se charger. Recharge la page."; });
+
+  var pending = false;
+  KEYS.forEach(function (k) {
+    $(k).addEventListener('input', function () {
+      showValues();
+      if (!base || pending) return; pending = true;
+      requestAnimationFrame(function () { pending = false; update(); });
+    });
+  });
+  $('longueur').addEventListener('change', function () { if (base) setView(document.querySelector('[aria-pressed="true"][data-view]').dataset.view); });
+  $('ghost').addEventListener('change', function (e) { ghost.visible = e.target.checked; $('legend-ghost').hidden = !e.target.checked; });
+  $('wire').addEventListener('change', function (e) { edges.visible = e.target.checked; });
+  $('reset').addEventListener('click', function () {
+    KEYS.forEach(function (k) { $(k).value = Planche.DEFAULTS[k]; }); showValues(); if (base) update(); say('Réglages de la v6 rétablis.');
+  });
+
+  function fileName(p) {
+    return 'planche_R' + p.retro + '_P' + p.protraction + '_J' + p.jambes + '_I' + p.inclinaison + '_T' + p.tete + '_' + p.longueur + 'mm';
+  }
+  var downloads = null;
+  (window.claude ? window.claude.use('downloads') : Promise.resolve(null)).then(function (d) {
+    downloads = d;
+    if (!d) { $('export').disabled = true; say("Le téléchargement n'est pas disponible dans cette vue. Copie les réglages et envoie-les à Claude."); }
+  });
+  $('export').addEventListener('click', function () {
+    if (!current) return;
+    if (!downloads) { say("Le téléchargement n'est pas disponible dans cette vue."); return; }
+    var p = params(), name = fileName(p);
+    var stl = Planche.toSTL(current, faces);
+    var blob = Planche.zip([{ name: name + '.stl', data: stl }]);
+    downloads.save({ filename: name + '.zip', data: blob }).then(function () {
+      say('Fichier enregistré : ' + name + '.zip (contient le .stl).');
+    }).catch(function (e) {
+      var c = e && e.code;
+      if (c === 'declined') say('Téléchargement annulé.');
+      else if (c === 'rate_limited') say('Une demande est déjà ouverte, réessaie dans un instant.');
+      else if (c === 'host_unavailable') say("Cette appli ne peut pas enregistrer de fichiers. Ouvre la page dans un navigateur d'ordinateur.");
+      else { say("Le téléchargement n'est pas disponible ici."); $('export').disabled = true; }
+    });
+  });
+  $('copy').addEventListener('click', function () {
+    var p = params();
+    var txt = 'Réglages Atelier Planche : rétroversion ' + p.retro + '/10, protraction ' + p.protraction + '/10, jambes ' + FMT.jambes(p.jambes) +
+      ', inclinaison ' + FMT.inclinaison(p.inclinaison) + ', tête ' + FMT.tete(p.tete) + ', longueur ' + p.longueur + ' mm  ' + JSON.stringify(p);
+    var done = function () { say('Réglages copiés. Colle-les dans la conversation avec Claude.'); };
+    try {
+      navigator.clipboard.writeText(txt).then(done, function () { say(txt); });
+    } catch (e) { say(txt); }
+  });
+})();
+</script>
