@@ -18,6 +18,11 @@ SRC = sys.argv[1]
 OUT = sys.argv[2]
 
 m = trimesh.load(SRC)
+# Jonction poignet / avant-bras : lissage local (Taubin, même topologie) pour supprimer
+# la languette et le bord dentelé du bas de l'avant-bras.
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
+from wrist_fix import fix_wrists
+m, _ = fix_wrists(m)
 V = m.vertices.copy()
 F = m.faces.copy()
 X, Y, Z = V.T
@@ -107,7 +112,7 @@ for s, sg in (('R', -1), ('L', 1)):
     a_share = cand * ss(-1.5, 5.0, best_s) * ss(37, 31, Z)
     # main (en dessous du poignet), avant-bras, humérus
     sw, se = cum[2], cum[1]
-    w_hand = ss(sw - 1.0, sw + 2.0, best_s)
+    w_hand = ss(sw - 2.5, sw + 2.5, best_s)
     w_fore = ss(se - 2.5, se + 2.5, best_s) * (1 - w_hand)
     w_hum = 1 - w_hand - w_fore
     # les mains posées au sol restent entièrement sur l'os main
@@ -235,12 +240,29 @@ g = prof * top * ss(14, 4, aY)
 g2 = np.interp(X, [100, 108, 122, 130], [0, 1, 1, 0]) * top * ss(6, 0, aY)
 add('bosse', np.c_[0 * g, 0 * g, 3.0 * g + 1.2 * g2])
 
+# ---------------------------------------------------------------- short
+not_arm = (arm_w < 1e-6) & (Z > 24)
+zone_hem = np.nonzero(not_arm & (X > 49) & (X < 75))[0]          # ourlet : glisse le long de la cuisse
+zone_waist = np.nonzero(not_arm & (X > 79) & (X < 103))[0]       # ceinture : glisse le long du tronc
+shell = not_arm & (X >= 63.47) & (X <= 91.6)                      # tissu du short (anneaux extérieurs compris)
+cy, cz = 0.0, 38.5
+ry, rz = Y - cy, Z - cz
+rr = np.sqrt(ry ** 2 + rz ** 2)
+rad = np.c_[np.zeros(N), ry / np.maximum(rr, 1e-6), rz / np.maximum(rr, 1e-6)]
+# ampleur : le tissu s'éloigne du corps, la ceinture reste ajustée
+g = shell * (1 - ss(86, 91.6, X))
+add('short_ampleur', rad * (1.6 * g)[:, None])
+# évasement : le bas des jambes du short s'ouvre
+g = shell * (1 - ss(64, 80, X))
+add('short_evasement', rad * (2.6 * g)[:, None])
+
 out = {
     'v': [float('%.5f' % x) for x in V.ravel()],
     'f': F.ravel().tolist(),
     'bones': [{'name': b[0], 'head': J[b[1]], 'tail': J[b[2]], 'parent': b[3]} for b in BONES],
     'w': [[[int(j), round(float(W[i, j]), 4)] for j in np.nonzero(W[i] > 0.002)[0]] for i in range(N)],
     'morphs': morphs,
+    'zones': {'hem': zone_hem.tolist(), 'waist': zone_waist.tolist()},
 }
 json.dump(out, open(OUT, 'w'), separators=(',', ':'))
 print('bones', len(BONES), 'morphs', {k: len(v['i']) for k, v in morphs.items()})

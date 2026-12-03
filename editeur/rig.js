@@ -31,13 +31,20 @@
     ['mollets', 'Mollets', -10, 10, 1, 0, '', ''],
     ['longJambes', 'Longueur des jambes', 80, 120, 1, 100, '%', '']
   ];
+  var SHORT = [
+    ['shortLongueur', 'Longueur du short', -10, 10, 1, 0, '', 'L’ourlet descend vers le genou (+) ou remonte vers la hanche (−).'],
+    ['shortCeinture', 'Hauteur de la ceinture', -10, 10, 1, 0, '', 'Taille haute (+, vers le nombril) ou basse (−).'],
+    ['shortAmpleur', 'Ampleur', -10, 10, 1, 0, '', 'Short ample (+) ou moulant (−). La ceinture reste ajustée.'],
+    ['shortEvasement', 'Évasement du bas', 0, 10, 1, 0, '', 'Le bas des jambes du short s’ouvre.']
+  ];
   var SIZE = [['longueur', 'Longueur totale', 50, 300, 5, 150, ' mm', '']];
   var MORPH_KEY = { deltoides: 'deltoides', biceps: 'biceps', triceps: 'triceps', avantbras: 'avantbras', bras: 'bras',
-    dorsaux: 'dorsaux', ventre: 'ventre', fessiers: 'fessiers', largeurBassin: 'bassin', cuisses: 'cuisses', mollets: 'mollets' };
+    dorsaux: 'dorsaux', ventre: 'ventre', fessiers: 'fessiers', largeurBassin: 'bassin', cuisses: 'cuisses', mollets: 'mollets',
+    shortAmpleur: 'short_ampleur', shortEvasement: 'short_evasement' };
   var DEFAULTS = {};
-  POSE.concat(BODY, SIZE).forEach(function (c) { DEFAULTS[c[0]] = c[5]; });
+  POSE.concat(BODY, SHORT, SIZE).forEach(function (c) { DEFAULTS[c[0]] = c[5]; });
   var NEUTRAL = {};
-  POSE.concat(BODY, SIZE).forEach(function (c) { NEUTRAL[c[0]] = (c[6] === '%') ? 100 : (c[0] === 'longueur' ? 150 : 0); });
+  POSE.concat(BODY, SHORT, SIZE).forEach(function (c) { NEUTRAL[c[0]] = (c[6] === '%') ? 100 : (c[0] === 'longueur' ? 150 : 0); });
 
   function Rig(data) {
     this.v0 = new Float32Array(data.v);
@@ -60,6 +67,7 @@
     });
     this.wi = Int32Array.from(wi); this.ww = Float32Array.from(ww); this.off = Int32Array.from(off);
     this.morphs = data.morphs;
+    this.zones = data.zones || { hem: [], waist: [] };
   }
 
   Rig.prototype.pose = function (params) {
@@ -114,8 +122,19 @@
     var tz = (B[hr].head[2] + B[hl].head[2] - head[hr][2] - head[hl][2]) / 2;
     for (var h = 0; h < nb; h++) { head[h][0] += tx; head[h][1] += ty; head[h][2] += tz; }
 
-    // 4) volumes (morphs) sur la pose de base
+    // 4) short : l'ourlet et la ceinture glissent le long du corps (remappage le long de X)
     var v = Float32Array.from(this.v0), M = this.morphs;
+    function remap(idx, a, c0, c1, b) { // [a,c0] -> [a,c1] et [c0,b] -> [c1,b]
+      if (c1 === c0) return;
+      for (var z = 0; z < idx.length; z++) {
+        var q = idx[z] * 3, x = v[q];
+        if (x <= a || x >= b) continue;
+        v[q] = x <= c0 ? a + (x - a) * (c1 - a) / (c0 - a) : c1 + (x - c0) * (b - c1) / (b - c0);
+      }
+    }
+    remap(this.zones.hem, 50, 63.5, 63.5 - 0.7 * P.shortLongueur, 75);
+    remap(this.zones.waist, 80, 91.35, 91.35 + 0.45 * P.shortCeinture, 103);
+    // 5) volumes (morphs)
     var amounts = { bosse: P.protraction / 10 };
     Object.keys(MORPH_KEY).forEach(function (k) { amounts[MORPH_KEY[k]] = P[k] / 10; });
     // quand le bassin bascule en arrière et que les lombaires s'arrondissent, la paroi abdominale se raccourcit et rentre
@@ -128,7 +147,7 @@
         v[q] += a * mm.d[3 * j]; v[q + 1] += a * mm.d[3 * j + 1]; v[q + 2] += a * mm.d[3 * j + 2];
       }
     });
-    // 5) skinning
+    // 6) skinning
     var out = new Float32Array(v.length), o = [0, 0, 0];
     var minX = Infinity, maxX = -Infinity, minZ = Infinity;
     for (var i = 0; i < this.n; i++) {
@@ -141,7 +160,7 @@
       out[3 * i] = ax; out[3 * i + 1] = ay; out[3 * i + 2] = az;
       if (ax < minX) minX = ax; if (ax > maxX) maxX = ax; if (az < minZ) minZ = az;
     }
-    // 6) poser au sol et mettre à la longueur demandée
+    // 7) poser au sol et mettre à la longueur demandée
     var sc = P.longueur / (maxX - minX);
     for (var j2 = 0; j2 < this.n; j2++) {
       out[3 * j2] = (out[3 * j2] - minX) * sc; out[3 * j2 + 1] *= sc; out[3 * j2 + 2] = (out[3 * j2 + 2] - minZ) * sc;
@@ -197,6 +216,6 @@
     return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
   }
 
-  var api = { Rig: Rig, POSE: POSE, BODY: BODY, SIZE: SIZE, DEFAULTS: DEFAULTS, NEUTRAL: NEUTRAL, toSTL: toSTL, zip: zip };
+  var api = { Rig: Rig, POSE: POSE, BODY: BODY, SHORT: SHORT, SIZE: SIZE, DEFAULTS: DEFAULTS, NEUTRAL: NEUTRAL, toSTL: toSTL, zip: zip };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Planche = api;
 })(this);

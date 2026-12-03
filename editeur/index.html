@@ -164,10 +164,11 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
     ['panel-pose', 'Jambes, tête, ensemble', ['jambes', 'pieds', 'tete', 'inclinaison']],
     ['panel-body', 'Haut du corps', ['deltoides', 'biceps', 'triceps', 'avantbras', 'bras', 'longBras', 'dorsaux', 'ventre']],
     ['panel-body', 'Bas du corps', ['fessiers', 'largeurBassin', 'cuisses', 'mollets', 'longJambes']],
+    ['panel-body', 'Short', ['shortLongueur', 'shortCeinture', 'shortAmpleur', 'shortEvasement']],
     ['panel-body', 'Taille d’impression', ['longueur']]
   ];
   var SPEC = {};
-  PL.POSE.concat(PL.BODY, PL.SIZE).forEach(function (c) { SPEC[c[0]] = c; });
+  PL.POSE.concat(PL.BODY, PL.SHORT, PL.SIZE).forEach(function (c) { SPEC[c[0]] = c; });
   var KEYS = Object.keys(SPEC);
 
   function fmt(k, v) {
