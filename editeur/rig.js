@@ -29,7 +29,8 @@
     ['largeurBassin', 'Largeur du bassin', -10, 10, 1, 0, '', ''],
     ['cuisses', 'Cuisses', -10, 10, 1, 0, '', ''],
     ['mollets', 'Mollets', -10, 10, 1, 0, '', ''],
-    ['longJambes', 'Longueur des jambes', 80, 120, 1, 100, '%', '']
+    ['longJambes', 'Longueur des jambes', 80, 120, 1, 100, '%', ''],
+    ['longPieds', 'Longueur des pieds', 60, 120, 1, 100, '%', 'Raccourcit (−) ou allonge (+) le pied depuis la cheville.']
   ];
   var SHORT = [
     ['shortLongueur', 'Longueur du short', -10, 10, 1, 0, '', 'L’ourlet descend vers le genou (+) ou remonte vers la hanche (−).'],
@@ -85,6 +86,7 @@
     th[bi.shin] = th[bi.thigh];
     th[bi.foot] = th[bi.shin] + P.pieds * rad;
     st[bi.thigh] = st[bi.shin] = P.longJambes / 100;
+    st[bi.foot] = P.longPieds / 100;
     ['R', 'L'].forEach(function (s) {
       th[bi['scap' + s]] = tilt;
       th[bi['humerus' + s]] = tilt + P.penche * rad;
