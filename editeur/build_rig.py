@@ -132,7 +132,7 @@ body_w = 1 - arm_w
 # frontière hanche oblique : pli fessier en haut (X≈71), pli de l'aine en dessous (X≈86)
 hipX = np.interp(Z, [28, 49], [86, 71])
 w_leg = 1 - ss(hipX - 4, hipX + 4, X)          # 1 = cuisse et en dessous
-w_foot = 1 - ss(17, 23, X)
+w_foot = 1 - ss(14, 24, X)
 w_shin = (1 - ss(50, 56, X)) - w_foot
 w_thigh = w_leg - (1 - ss(50, 56, X))
 w_thigh = np.clip(w_thigh, 0, 1)

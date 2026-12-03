@@ -12,7 +12,7 @@
     ['penche', 'Penché avant', -10, 25, 1, 0, '°', 'Angle des bras par rapport au tronc : épaules plus loin devant les mains.'],
     ['coudes', 'Flexion des coudes', 0, 45, 1, 0, '°', '0 = bras tendus (full planche).'],
     ['jambes', 'Élévation des jambes', -10, 15, 0.5, 0, '°', 'Direction des jambes. Positif = pieds plus hauts.'],
-    ['pieds', 'Pointe des pieds', -20, 20, 1, 0, '°', 'Rotation à la cheville.'],
+    ['pieds', 'Pointe des pieds', -40, 20, 1, 0, '°', 'Rotation à la cheville. Négatif = orteils vers le sol.'],
     ['tete', 'Flexion de la tête', -20, 25, 1, 0, '°', 'Positif = menton vers le sol.'],
     ['inclinaison', 'Inclinaison du corps', -12, 12, 0.5, 0, '°', 'Bascule de tout le corps autour des poignets. Positif = tête basse, pieds hauts.']
   ];
