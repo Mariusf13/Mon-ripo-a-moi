@@ -107,7 +107,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 <div class="app">
   <header>
     <h1>Atelier Planche</h1>
-    <p>Squelette posé sur le modèle v5 : chaque réglage bouge les os ou le volume d'un muscle. Le rendu va du low poly d'origine au très lisse.</p>
+    <p>Squelette posé sur le modèle v8 (nouvelle tête) : chaque réglage bouge les os ou le volume d'un muscle. Le rendu va du low poly d'origine au très lisse.</p>
   </header>
 
   <div class="stage" id="stage">
@@ -119,7 +119,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
       <button class="chip" data-view="front" aria-pressed="false">Face</button>
       <button class="chip" data-view="top" aria-pressed="false">Dessus</button>
     </div>
-    <div class="legend"><span>Figure réglée</span><span class="g" id="legend-ghost" hidden>Modèle de base v5</span></div>
+    <div class="legend"><span>Figure réglée</span><span class="g" id="legend-ghost" hidden>Modèle à 0</span></div>
   </div>
 
   <aside>
@@ -149,7 +149,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
       </div>
       <div class="row">
         <button class="secondary" id="reset">Réglages conseillés</button>
-        <button class="secondary" id="zero">Base v5 (tout à 0)</button>
+        <button class="secondary" id="zero">Tout à 0</button>
       </div>
       <p class="status" id="status" role="status"></p>
     </div>
@@ -350,7 +350,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
     });
   });
   $('reset').addEventListener('click', function () { KEYS.forEach(function (k) { $(k).value = PL.DEFAULTS[k]; }); onChange(); say('Réglages conseillés rétablis.'); });
-  $('zero').addEventListener('click', function () { KEYS.forEach(function (k) { $(k).value = PL.NEUTRAL[k]; }); onChange(); say('Retour au modèle de base v5.'); });
+  $('zero').addEventListener('click', function () { KEYS.forEach(function (k) { $(k).value = PL.NEUTRAL[k]; }); onChange(); say('Tous les réglages sont à 0.'); });
 
   function fileName(p) {
     return 'planche_' + ['lowpoly', 'leger', 'lisse', 'tres-lisse'][smoothLevel] + '_bassin' + p.bassin + '_prot' + p.protraction + '_penche' + p.penche + '_' + p.longueur + 'mm';

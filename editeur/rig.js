@@ -288,9 +288,13 @@
   function Smoother(rig) {
     var damp = new Float32Array(rig.n), hands = [rig.bi.handR, rig.bi.handL];
     for (var i = 0; i < rig.n; i++) {
-      var h = 0;
-      for (var k = rig.off[i]; k < rig.off[i + 1]; k++) if (hands.indexOf(rig.wi[k]) >= 0) h += rig.ww[k];
-      damp[i] = 1 - 0.6 * h;
+      var h = 0, hd = 0;
+      for (var k = rig.off[i]; k < rig.off[i + 1]; k++) {
+        if (hands.indexOf(rig.wi[k]) >= 0) h += rig.ww[k];
+        if (rig.wi[k] === rig.bi.head) hd += rig.ww[k];
+      }
+      // la tête a déjà sa propre finesse : on la lisse peu pour garder le visage et la coupe lisibles
+      damp[i] = Math.max(0, 1 - 0.6 * h - 0.6 * hd);
     }
     this.damp = damp;
     this.L1 = buildLevel(rig.faces, rig.n);

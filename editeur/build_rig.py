@@ -42,7 +42,7 @@ def band(x, a, b, c, d):
 # ---------------------------------------------------------------- articulations
 J = {
     'C7':    (125.0, 0.0, 42.0),   # base du cou
-    'atlas': (129.0, 0.0, 38.5),   # pivot de la tête
+    'atlas': (131.0, 0.0, 39.5),   # pivot de la tête (base du crâne)
     'T7':    (110.0, 0.0, 43.0),   # milieu du dos (entre les omoplates)
     'T12':   (101.0, 0.0, 43.0),   # charnière dos / lombaires
     'L5':    (91.0, 0.0, 42.5),    # charnière lombaires / bassin (ceinture du short)
@@ -141,8 +141,8 @@ up = 1 - w_leg                                  # bassin et au-dessus
 w_pel = up * (1 - ss(88, 94, X))
 w_lum = up * ss(88, 94, X) * (1 - ss(98, 104, X))
 w_tho = up * ss(98, 104, X) * (1 - ss(107, 113, X))
-w_che = up * ss(107, 113, X) * (1 - ss(125, 131, X))
-w_head = up * ss(125, 131, X)
+w_che = up * ss(107, 113, X) * (1 - ss(126, 134, X))
+w_head = up * ss(126, 134, X)
 
 # omoplates : le haut du dos côté épaules suit l'omoplate
 for s, sg in (('R', -1), ('L', 1)):
@@ -235,9 +235,9 @@ g = band(X, 84, 92, 104, 112) * ss(36, 30, Z) * ss(13, 8, aY) * body_w
 add('ventre', np.c_[0 * g, 0 * g, 1.8 * g])
 # haut du dos : bosse entre les omoplates (protraction) + colonne pleine
 top = ss(36, 42, Z) * body_w
-prof = np.interp(X, [96, 104, 110, 118, 124, 131], [0, 0.45, 0.85, 1.0, 0.6, 0])
+prof = np.interp(X, [96, 104, 110, 118, 122, 126], [0, 0.45, 0.85, 1.0, 0.6, 0])
 g = prof * top * ss(14, 4, aY)
-g2 = np.interp(X, [100, 108, 122, 130], [0, 1, 1, 0]) * top * ss(6, 0, aY)
+g2 = np.interp(X, [100, 108, 120, 125.5], [0, 1, 1, 0]) * top * ss(6, 0, aY)
 add('bosse', np.c_[0 * g, 0 * g, 3.0 * g + 1.2 * g2])
 
 # ---------------------------------------------------------------- short
