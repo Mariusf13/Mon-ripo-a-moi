@@ -356,7 +356,14 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
     return 'planche_' + ['lowpoly', 'leger', 'lisse', 'tres-lisse'][smoothLevel] + '_bassin' + p.bassin + '_prot' + p.protraction + '_penche' + p.penche + '_' + p.longueur + 'mm';
   }
   var downloads = null;
-  (window.claude ? window.claude.use('downloads') : Promise.resolve(null)).then(function (d) {
+  // Hors de claude.ai (fichier ouvert directement dans un navigateur) : téléchargement classique du .stl
+  var localDownloads = { local: true, save: function (o) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(o.data); a.download = o.filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    return Promise.resolve();
+  } };
+  (window.claude ? window.claude.use('downloads') : Promise.resolve(localDownloads)).then(function (d) {
     downloads = d;
     if (!d) { $('export').disabled = true; say("Le téléchargement n'est pas disponible dans cette vue. Copie les réglages et envoie-les à Claude."); }
   });
@@ -364,9 +371,12 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
     if (!current) return;
     if (!downloads) { say("Le téléchargement n'est pas disponible dans cette vue."); return; }
     var p = params(), name = fileName(p);
-    var blob = PL.zip([{ name: name + '.stl', data: PL.toSTL(current.pos, current.faces) }]);
-    downloads.save({ filename: name + '.zip', data: blob }).then(function () {
-      say('Fichier enregistré : ' + name + '.zip (contient le .stl).');
+    var stl = PL.toSTL(current.pos, current.faces);
+    var file = downloads.local
+      ? { filename: name + '.stl', data: new Blob([stl], { type: 'model/stl' }) }
+      : { filename: name + '.zip', data: PL.zip([{ name: name + '.stl', data: stl }]) };
+    downloads.save(file).then(function () {
+      say('Fichier enregistré : ' + file.filename + (downloads.local ? '' : ' (contient le .stl).'));
     }).catch(function (e) {
       var c = e && e.code;
       if (c === 'declined') say('Téléchargement annulé.');
